@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "Bebek Takip: Aile Günlüğü",
-    "slug": "bebek-takip",
+    "name": "Umiko",
+    "slug": "umiko",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.aile.bebektakip",
+      "bundleIdentifier": "com.aile.umiko",
       "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.aile.bebektakip",
+      "package": "com.aile.umiko",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#F6DCD6",

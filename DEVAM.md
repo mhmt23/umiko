@@ -1,41 +1,29 @@
 # Devir notu — yeni Claude oturumu için
 
-Bu dosyayı yeni bilgisayardaki Claude oturumuna ver ve şunu yaz:
-**"DEVAM.md'yi oku ve kaldığımız yerden devam et."**
+Yeni oturumda: **"DEVAM.md'yi oku ve kaldığımız yerden devam et."**
 
 ## Proje
-"Bebek Takip: Aile Günlüğü" — bebek ve anne takibi için Expo (React Native) telefon uygulaması.
-- Expo SDK 58, React Native 0.88, TypeScript. Expo Router yok; App.tsx içinde basit sekme çubuğu.
-- Sekmeler: Bugün (24 saat kadranı, hızlı kayıt, uyarılar), İlaçlar (bebek + anne), Sağlık (ateş grafiği, semptom rehberi, tahliller), Evrak (doğum izni, nüfus kaydı, aşılar vb. 22 görev), Ayarlar.
-- Veriler yalnızca telefonda (AsyncStorage: `bebek.data.v1`, `bebek.prefs.v1`). **Senkron bilinçli olarak kaldırıldı** (kullanıcı istemedi). Telefonlar arası aktarım: Ayarlar → "Yedeği paylaş" / "Geri yükle" (JSON).
-- Bildirimler: expo-notifications ile yerel planlı bildirimler (src/notify.ts), en fazla 60 adet (iOS 64 sınırı). Android'de SCHEDULE_EXACT_ALARM.
-- Kimlikler: iOS bundle `com.aile.bebektakip`, Android package `com.aile.bebektakip`, sürüm 1.0.0 / build 1.
+**Umiko: Bebek ve Anne Günlüğü** — bebek ve anne takibi için Expo (React Native) telefon uygulaması.
+- Expo SDK 58, React Native 0.88, TypeScript. Expo Router yok; App.tsx içinde giriş kapısı + basit sekme çubuğu.
+- Sekmeler: Bugün (24 saat kadranı, hızlı kayıt, uyarılar), İlaçlar (bebek + anne), Sağlık (ateş grafiği, semptom rehberi, tahliller), Evrak (22 görev), Ayarlar (hesap ve aile dahil).
+- **Hesap + bulut (kullanıcı kararı, 10.12.2026):** e-posta/şifre ile giriş (Supabase Auth, 6 haneli e-posta kodu ile doğrulama ve şifre sıfırlama). Kayıtlar `records` tablosunda aile bazında; aile davet kodu (8 hane) ile anne-baba aynı kayıtları görür. RLS ile her hesap yalnızca kendi ailesini görür. Hesap silme uygulama içinde.
+- Çevrimdışı öncelikli: telefonda kopya (`umiko.cache.v2`) + bekleyen değişiklik kuyruğu (`umiko.outbox.v2`); bağlantı gelince gönderilir, Realtime ile anında gelir. Hesapsız eski sürüm verisi (`bebek.data.v1`) ilk girişte hesaba aktarılır.
+- Bildirimler: expo-notifications ile yerel (src/notify.ts), en fazla 60 adet.
+- Kimlikler: iOS bundle ve Android package `com.aile.umiko`, slug `umiko`, sürüm 1.0.0 / build 1.
+- Depo: GitHub `mhmt23/umiko` (herkese açık; gizli bilgi yok — .env’de yalnızca publishable anahtar).
 
 ## Dosyalar
-- `src/types.ts`, `src/logic.ts` (uyarı kuralları, görev listesi, semptom rehberi), `src/notify.ts`, `src/store.tsx`, `src/ui.tsx`, `src/sheets.tsx`, `src/screens/*`
-- `app.json`, `eas.json` (production: Android app-bundle; submit Android internal/draft)
-- `docs/index.html` — gizlilik politikası (TR+EN, veri toplanmıyor)
-- `docs/MAGAZA.md` — mağaza metinleri, gizlilik/veri güvenliği form cevapları, inceleme notu
-- `KURULUM.md` — hesaplar, EAS build/submit komutları, GitHub Pages
+- `src/supabase.ts` (istemci, Türkçe hatalar), `src/store.tsx` (eşitleme, aile, hesap), `src/screens/Login.tsx`
+- `supabase/schema.sql` — tablolar, RLS, RPC’ler (ensure_family, join_family, leave_family, new_invite_code, delete_account). PGlite ile test edildi.
+- `docs/index.html` gizlilik politikası (hesap silme bölümü `#hesap-silme`), `docs/MAGAZA.md` mağaza metinleri ve formlar, `KURULUM.md` kurulum adımları.
 
-## Durum
-Tamamlandı: kod, simgeler, mağaza ayarları, gizlilik sayfası, mağaza metinleri.
-Kontroller geçti: `npx tsc --noEmit`, `npx expo lint`, `npx expo-doctor` (20/20), `npx expo export` (android+ios).
-Henüz gerçek telefonda denenmedi.
-
-## Kalan işler (kullanıcının son isteği: "GitHub'a ekle, App Store ve Play Store'a yükle")
-1. `npm install` (node_modules zip'te yok).
-2. Telefonda dene: `npx expo start` → Expo Go ile QR.
-3. GitHub: kullanıcı `gh auth login` yapar, sonra
-   `gh repo create bebek-takip --public --source . --push`
-   (Herkese açık → GitHub Pages ücretsiz; Pages kaynağı: main /docs. Gizlilik linki: https://<kullanıcı>.github.io/bebek-takip/ — sonra docs/MAGAZA.md'ye yaz.)
-   Gizli depo seçilirse gizlilik sayfası başka yerde yayınlanmalı.
-4. Hesaplar (kullanıcı kendisi açar/öder): Expo (ücretsiz), Google Play (25 $), Apple Developer (99 $/yıl).
-   Google kişisel hesap: üretime çıkmadan önce 12 test kullanıcısıyla 14 gün kapalı test şartı.
-5. `npx eas-cli@latest login` → `npx eas-cli build:configure` (projectId app.json'a eklenir)
-   → `npx eas-cli build --platform android --profile production`
-   → `npx eas-cli build --platform ios --profile production`
-   → `npx eas-cli submit --platform ios` / Android ilk yükleme Play Console'dan elle (Internal testing).
-6. Ekran görüntüleri (örnek verilerle, gerçek bebek bilgisi olmadan).
+## Kalan işler
+1. Kullanıcı Supabase projesi açar (Frankfurt) → `schema.sql` çalıştırılır → `.env` doldurulur → e-posta şablonlarına `{{ .Token }}` → yayın öncesi özel SMTP (ör. Resend). Ayrıntı: KURULUM.md §1.
+2. Telefonda dene: `npx expo start --tunnel` (iki hesapla aile paylaşımını dene).
+3. `docs/index.html` içindeki `ILETISIM_EPOSTASI` yerine iletişim e-postası.
+4. GitHub Pages: Settings → Pages → main /docs → `https://mhmt23.github.io/umiko/`.
+5. Hesaplar (kullanıcı açar/öder): Expo, Google Play (25 $), Apple Developer (99 $/yıl). Demo hesap hazırlanır.
+6. `npx eas-cli@latest login` → `build:configure` → android/ios production build → submit.
+7. Ekran görüntüleri (demo hesap, örnek verilerle).
 
 Not: Şifre/kimlik bilgisi girişlerini, ödemeleri ve hesap açmayı kullanıcı kendisi yapar.

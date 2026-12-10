@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Platform, Share, View } from 'react-native';
+import { Alert, Platform, Share, Text, View } from 'react-native';
 import { useStore } from '../store';
 import { fromTr, hm, trDate, ymd } from '../logic';
 import { exactAlarm, pendingCount, setupNotifications, testNotification } from '../notify';
-import { Btn, Card, Field, H2, P, Row } from '../ui';
+import { Btn, Card, Field, H2, P, Row, useT } from '../ui';
 
 // Ortak ayarlar başka telefondan değişince form yeniden kurulur
 export default function Settings() {
@@ -42,7 +42,7 @@ function SettingsForm() {
     } catch (e) { setMsg('Kaydedilemedi: ' + (e instanceof Error ? e.message : e)); }
   };
 
-  const restore = () => Alert.alert('Yedeği geri yükle', 'Bu telefondaki tüm kayıtların yerini yedektekiler alacak. Devam edilsin mi?', [
+  const restore = () => Alert.alert('Yedeği geri yükle', 'Ailenizin tüm kayıtlarının yerini yedektekiler alacak (diğer telefonlarda da). Devam edilsin mi?', [
     { text: 'Vazgeç', style: 'cancel' },
     { text: 'Geri yükle', style: 'destructive', onPress: () => { try { st.importJson(code); setCode(''); setMsg('Yedek yüklendi'); } catch (e) { Alert.alert('Olmadı', e instanceof Error ? e.message : 'Yedek metni okunamadı.'); } } },
   ]);
@@ -73,15 +73,81 @@ function SettingsForm() {
         }} /> : null}
       </Row>
 
-      <H2>Yedek</H2>
+      <Account />
+
+      <H2>Yedek dosyası</H2>
       <Card>
-        <P>Kayıtlar yalnızca bu telefonda saklanır, hiçbir sunucuya gönderilmez. Telefon değiştirirken ya da kayıtları eşinizin telefonuna aktarırken yedeği paylaşıp diğer telefonda geri yükleyin.</P>
+        <P>Kayıtlar hesabınızda saklanır; telefon değiştirince giriş yapmanız yeterli. İsterseniz ayrıca bir yedek metni alıp saklayabilir, gerektiğinde geri yükleyebilirsiniz.</P>
         <Btn style={{ marginTop: 8 }} kind="pri" title="Yedeği paylaş" onPress={() => Share.share({ message: st.exportJson() }).catch(() => {})} />
         <Field label="Yedek metnini buraya yapıştırın" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} multiline />
         <Btn style={{ marginTop: 8 }} title="Geri yükle" onPress={restore} disabled={!code.trim()} />
       </Card>
       <P mute style={{ fontSize: 13, marginTop: 12 }}>Doğum izni, ödeme ve aşı tarihleri bilgilendirme amaçlıdır; güncel mevzuatı ve takvimi işvereniniz, SGK, e-Devlet ve aile hekiminizle doğrulayın.</P>
       <P mute style={{ fontSize: 13, marginTop: 18 }}>Bu uygulama tıbbi tanı koymaz. Acil durumda 112’yi arayın.</P>
+    </View>
+  );
+}
+
+function Account() {
+  const t = useT();
+  const { user, family, sync, syncNow, joinFamily, leaveFamily, newInviteCode, signOut, deleteAccount } = useStore();
+  const [join, setJoin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const run = async (fn: () => Promise<void>, ok?: string) => {
+    setBusy(true); setMsg('');
+    try { await fn(); if (ok) setMsg(ok); } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  const ask = (title: string, body: string, yes: string, fn: () => void) =>
+    Alert.alert(title, body, [{ text: 'Vazgeç', style: 'cancel' }, { text: yes, style: 'destructive', onPress: fn }]);
+
+  const status = sync.error
+    ? `Eşitlenemedi: ${sync.error}`
+    : sync.pending
+      ? `${sync.pending} kayıt gönderilmeyi bekliyor`
+      : sync.last ? `Eşitlendi · ${hm(sync.last)}` : 'Bağlanıyor…';
+
+  return (
+    <View>
+      <H2>Hesap ve aile</H2>
+      <Card>
+        <P>{user.email}</P>
+        <P mute style={{ fontSize: 14 }}>{status}</P>
+        <Btn small style={{ marginTop: 8, alignSelf: 'flex-start' }} title="Şimdi eşitle" disabled={busy} onPress={() => run(syncNow)} />
+      </Card>
+
+      <Card style={{ marginTop: 12 }}>
+        <P bold>Aile davet kodu</P>
+        {family ? (
+          <>
+            <Text selectable style={{ fontSize: 30, fontWeight: '800', letterSpacing: 4, color: t.ink, marginVertical: 6 }}>{family.code}</Text>
+            <P mute style={{ fontSize: 14 }}>Ailede {family.members} kişi. Eşiniz kendi hesabıyla giriş yapıp bu kodu girince aynı kayıtları görür. Kodu yalnızca aile üyeleriyle paylaşın.</P>
+            <Row style={{ marginTop: 8 }}>
+              <Btn small kind="pri" title="Kodu paylaş" onPress={() => Share.share({ message: `Umiko aile kodumuz: ${family.code}` }).catch(() => {})} />
+              <Btn small title="Yeni kod oluştur" disabled={busy} onPress={() => ask('Yeni kod', 'Eski kod artık çalışmaz. Mevcut üyeler ailede kalır.', 'Yenile', () => run(newInviteCode, 'Yeni kod oluşturuldu'))} />
+            </Row>
+          </>
+        ) : <P mute>İnternete bağlanınca görünür.</P>}
+        <Field label="Başka bir ailenin koduyla katıl" value={join} onChangeText={x => setJoin(x.toUpperCase())} autoCapitalize="characters" autoCorrect={false} maxLength={8} placeholder="8 haneli kod" />
+        <Btn small style={{ marginTop: 8, alignSelf: 'flex-start' }} title="Aileye katıl" disabled={busy || join.trim().length < 8}
+          onPress={() => ask('Aileye katıl', family && family.members > 1
+            ? 'Şu anki ailenizden ayrılacaksınız; o ailenin kayıtları onlarda kalır.'
+            : 'Bu hesaptaki kayıtlarınız katıldığınız aileye taşınır.', 'Katıl', () => run(async () => { await joinFamily(join); setJoin(''); }, 'Aileye katıldınız'))} />
+        {family && family.members > 1 ? (
+          <Btn small kind="danger" style={{ marginTop: 8, alignSelf: 'flex-start' }} title="Aileden ayrıl" disabled={busy}
+            onPress={() => ask('Aileden ayrıl', 'Bu ailenin kayıtlarını artık göremezsiniz; boş yeni bir aile açılır.', 'Ayrıl', () => run(leaveFamily, 'Aileden ayrıldınız'))} />
+        ) : null}
+      </Card>
+
+      <Row style={{ marginTop: 12 }}>
+        <Btn title="Çıkış yap" disabled={busy} onPress={() => ask('Çıkış yap', 'Kayıtlarınız hesabınızda kalır; tekrar giriş yapınca geri gelir.', 'Çıkış yap', () => run(signOut))} />
+        <Btn kind="danger" title="Hesabı sil" disabled={busy} onPress={() => ask('Hesabı sil',
+          family && family.members > 1
+            ? 'Hesabınız kalıcı olarak silinir. Ailenin kayıtları diğer üyelerde kalır. Geri alınamaz.'
+            : 'Hesabınız ve tüm kayıtlarınız kalıcı olarak silinir. Geri alınamaz.', 'Kalıcı olarak sil', () => run(deleteAccount))} />
+      </Row>
+      {msg ? <P mute style={{ marginTop: 8 }}>{msg}</P> : null}
     </View>
   );
 }

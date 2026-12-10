@@ -2,10 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { Session } from '@supabase/supabase-js';
 import { StoreProvider, useStore } from './src/store';
+import { configured, sb } from './src/supabase';
+import Login from './src/screens/Login';
 import { alerts, babyDays } from './src/logic';
 import { setupNotifications } from './src/notify';
-import { useT } from './src/ui';
+import { P, useT } from './src/ui';
 import Today from './src/screens/Today';
 import Meds from './src/screens/Meds';
 import Health from './src/screens/Health';
@@ -38,7 +41,7 @@ function Shell() {
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style="auto" />
       <View style={{ backgroundColor: t.rose, paddingTop: ins.top + 10, paddingBottom: 12, paddingHorizontal: 16 }}>
-        <Text style={{ fontSize: 28, fontWeight: '800', color: t.ink }}>{data.settings.name || 'Bebek takip'}</Text>
+        <Text style={{ fontSize: 28, fontWeight: '800', color: t.ink }}>{data.settings.name || 'Umiko'}</Text>
         <Text style={{ color: t.mute, fontSize: 15 }}>
           {days !== null ? `${days + 1}. gün${days >= 7 ? ` · ${Math.floor(days / 7)} hafta ${days % 7} gün` : ''}` : 'Doğum tarihini Ayarlar’dan girin'}        </Text>
       </View>
@@ -57,12 +60,37 @@ function Shell() {
   );
 }
 
+function Gate() {
+  const t = useT();
+  const [session, setSession] = useState<Session | null | undefined>(configured ? undefined : null);
+  useEffect(() => {
+    if (!configured) return;
+    sb.auth.getSession().then(({ data }) => setSession(data.session)).catch(() => setSession(null));
+    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  if (!configured) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.bg, justifyContent: 'center', padding: 24 }}>
+        <P bold>Sunucu ayarlanmadı</P>
+        <P mute>.env dosyasına EXPO_PUBLIC_SUPABASE_URL ve EXPO_PUBLIC_SUPABASE_KEY girilmeli (KURULUM.md).</P>
+      </View>
+    );
+  }
+  if (session === undefined) return <View style={{ flex: 1, backgroundColor: t.bg, justifyContent: 'center' }}><ActivityIndicator color={t.rose2} /></View>;
+  if (!session) return <><StatusBar style="auto" /><Login /></>;
+  return (
+    <StoreProvider key={session.user.id} user={session.user}>
+      <Shell />
+    </StoreProvider>
+  );
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
-      <StoreProvider>
-        <Shell />
-      </StoreProvider>
+      <Gate />
     </SafeAreaProvider>
   );
 }
