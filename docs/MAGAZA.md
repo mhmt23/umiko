@@ -31,7 +31,7 @@ bebek,yenidoğan,emzirme,mama,ilaç,ateş,aşı,hatırlatıcı,anne,bez,uyku,loh
 ## Gizlilik politikası URL’si
 `https://mhmt23.github.io/umiko/`
 Hesap silme sayfası (Play istiyor): `https://mhmt23.github.io/umiko/#hesap-silme`
-> `docs/index.html` içindeki `ILETISIM_EPOSTASI` yerine mağazada da yazacağınız iletişim e-postasını koyun.
+> İletişim / destek e-postası (mağazalarda da bu yazılacak): booem3d@gmail.com
 
 ## App Store “App Privacy” (Uygulama Gizliliği)
 **Data Collected** (Veri toplanıyor). Hepsi için: *Linked to the user* = Evet, *Used for tracking* = Hayır, amaç = **App Functionality**.

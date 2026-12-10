@@ -63,7 +63,7 @@ birer artırın, sonra yukarıdaki build/submit komutlarını tekrarlayın.
 ## Gizlilik politikası
 `docs/index.html` mağazaların istediği gizlilik politikasıdır (hesap silme bölümü dahil).
 GitHub deposunda **Settings → Pages → Branch: main, /docs** ile yayınlanır.
-İçindeki `ILETISIM_EPOSTASI` yerine iletişim e-postanızı yazın.
+İletişim e-postası: booem3d@gmail.com.
 
 ## Dosyalar
 | Dosya | İçerik |

@@ -20,9 +20,8 @@ Yeni oturumda: **"DEVAM.md'yi oku ve kaldığımız yerden devam et."**
 
 ## Kalan işler
 1. Telefonda dene: `npx expo start --tunnel` → Expo Go (iki hesapla aile paylaşımını dene).
-2. `docs/index.html` içindeki `ILETISIM_EPOSTASI` yerine iletişim e-postası (kullanıcıya sorulacak).
-3. Hesaplar (kullanıcı açar/öder): Expo, Google Play (25 $), Apple Developer (99 $/yıl).
-4. `npx eas-cli@latest login` → `build:configure` → android/ios production build → submit.
-5. Ekran görüntüleri (demo hesapla).
+2. Hesaplar (kullanıcı açar/öder): Expo, Google Play (25 $), Apple Developer (99 $/yıl).
+3. `npx eas-cli@latest login` → `build:configure` → android/ios production build → submit.
+4. Ekran görüntüleri (demo hesapla).
 
 Not: Şifre/kimlik bilgisi girişlerini, ödemeleri ve mağaza hesaplarını kullanıcı kendisi yapar.
