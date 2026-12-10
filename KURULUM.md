@@ -25,40 +25,38 @@ aynı kayıtları paylaşır. Hatırlatmalar telefonun içinde planlanır.
 3. Hesap açın, kurtarma anahtarını kaydedin. Eşinizin telefonunda ikinci hesabı açıp
    Ayarlar’daki aile koduyla katılın; bir telefonda girilen kayıt diğerinde 10 sn içinde görünür.
 
-## 3. Mağazalara gönderme
+## 3. Mağazalara gönderme (Codemagic — önceki uygulamalarla aynı hat)
 
-### Gerekenler (bir kez, sizin adınıza açılmalı)
-| | Ücret | Nerede |
-|---|---|---|
-| Expo hesabı | ücretsiz | https://expo.dev/signup |
-| Google Play geliştirici hesabı | 25 $ (tek sefer) | https://play.google.com/console |
-| Apple Developer Program | 99 $ / yıl | https://developer.apple.com/programs/ |
+Hesaplar zaten var: Apple Developer (Team A3QH3Z7XRS), Google Play (“Musya Kooperatif”
+geliştirici hesabı), Codemagic (mhmt23). Derleme `codemagic.yaml` ile Codemagic’te yapılır;
+Mac veya EAS gerekmez. Paket kimliği iki mağazada da `com.booem3d.umiko`.
 
-Kişisel Google Play hesaplarında, uygulama herkese açılmadan önce **en az 12 kişilik kapalı
-testin 14 gün** sürmesi gerekir. Apple’da hesap onayı birkaç gün sürebilir.
-İnceleme ekipleri için **demo hesap** hazır: `DEMO_HESAP.local.txt` (GitHub’a gönderilmez).
+### Bir kez yapılacaklar (hesap sahibinin yapması gerekenler)
+1. **Apple Developer → Identifiers → +** → App IDs → `com.booem3d.umiko` (ek yetenek gerekmez).
+2. **Apple Developer → Profiles → +** → App Store Connect → `com.booem3d.umiko` → **mevcut**
+   Apple Distribution sertifikasını seçin (3/3 dolu, yenisini üretmeyin) → ad: `Umiko App Store`.
+3. **App Store Connect → Uygulamalar → +** → ad *Umiko: Bebek ve Anne Günlüğü*, dil Türkçe,
+   paket `com.booem3d.umiko`, SKU `umiko`. Uygulama Bilgileri’ndeki **Apple Kimliği**’ni
+   `codemagic.yaml` → `APP_STORE_APPLE_ID`’ye yazın.
+4. **Google Play Console → Uygulama oluştur** → *Umiko: Bebek ve Anne Günlüğü*, Türkçe, Uygulama, Ücretsiz.
+   (Geliştirici adı hesap geneli “Musya Kooperatif” görünür.)
+5. **Android yükleme anahtarı:** bir kez üretip Codemagic → Code signing → Android keystores’a
+   `umiko_upload` adıyla yükleyin (parolayı kimseyle paylaşmayın, kaybetmeyin):
+   ```powershell
+   keytool -genkeypair -v -keystore umiko_upload.jks -alias umiko -keyalg RSA -keysize 2048 -validity 10000
+   ```
+6. **Codemagic → Applications → Add application** → GitHub `mhmt23/umiko` → yapılandırma: `codemagic.yaml`.
+   **Code signing → iOS provisioning profiles → Fetch profiles** → `Umiko App Store` profilini alın.
 
-### Android (Google Play)
-```powershell
-npx eas-cli@latest login
-npx eas-cli@latest build --platform android --profile production
-```
-1. Play Console’da **Uygulama oluştur** → ad: *Umiko: Bebek ve Anne Günlüğü*, dil Türkçe, ücretsiz.
-2. İlk sürümde EAS’ın verdiği `.aab` dosyasını **Test → Dahili test**e elle yükleyin
-   (Google ilk yüklemeyi elle ister). Sonraki sürümler: `npx eas-cli@latest submit -p android`.
-3. Mağaza metinleri, veri güvenliği ve diğer formlar için `docs/MAGAZA.md`.
-
-### iPhone (App Store)
-```powershell
-npx eas-cli@latest build --platform ios --profile production
-npx eas-cli@latest submit --platform ios
-```
-EAS, Apple hesabınızla giriş yapmanızı ister; sertifikaları kendisi oluşturur, Mac gerekmez.
-App Store Connect’te metinleri `docs/MAGAZA.md`’den doldurun ve incelemeye gönderin.
-
-### Yeni sürüm
-`app.json` içinde `version`’ı artırın (`1.0.1`), `ios.buildNumber` ve `android.versionCode`’u
-birer artırın, sonra yukarıdaki build/submit komutlarını tekrarlayın.
+### Her yayında
+1. `app.json` sürümünü değil, **etiketi** belirleyin: `git tag umiko-v1.0.0 && git push --tags`
+   (sürüm adı etiketten, derleme numaraları otomatik).
+2. Codemagic → Umiko → **Start new build → Build tag** → etiketi seçin → önce `umiko-ios`,
+   sonra `umiko-android` (ikisi hep aynı etiketten).
+3. iOS kendiliğinden TestFlight’a (dahili test) gider. Android `.aab` dosyasını Play Console →
+   Test etme → Dahili/Kapalı test → Yeni sürüm’e sürükleyin.
+4. Kişisel Play hesabı: üretime çıkmadan önce **12 test kullanıcısı, 14 gün** kapalı test şartı.
+5. Mağaza metinleri, veri güvenliği formları, demo hesap: `docs/MAGAZA.md`.
 
 ## Gizlilik politikası
 `docs/index.html` mağazaların istediği gizlilik politikasıdır (hesap silme bölümü dahil).

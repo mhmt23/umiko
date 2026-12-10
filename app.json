@@ -8,14 +8,14 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.aile.umiko",
+      "bundleIdentifier": "com.booem3d.umiko",
       "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.aile.umiko",
+      "package": "com.booem3d.umiko",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#F6DCD6",

@@ -1,0 +1,137 @@
+# Umiko — Codemagic derleme hattı (mhmt23 hesabı), Drone Agent ile aynı düzen.
+# Yayın: etiketi push'la (ör. umiko-v1.0.0), sonra Codemagic → Start new build → Build tag
+# → etiketi seç → önce umiko-ios, sonra umiko-android (ikisi aynı etiketten, aynı sürümle).
+# Sunucu ayrı: server/ → Railway (bkz. KURULUM.md).
+
+definitions:
+  scripts:
+    - &bagimlilik
+      name: Bağımlılıklar
+      script: npm ci
+    - &kontrol
+      name: Kontroller (tip + lint)
+      script: |
+        set -e
+        npx tsc --noEmit
+        npx expo lint
+    - &surum
+      name: Sürüm adını etiketten al
+      script: |
+        if [ -n "$CM_TAG" ]; then
+          VERSION="${CM_TAG#umiko-v}"
+          node -e 'const f="app.json",j=require("./"+f);j.expo.version=process.argv[1];require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$VERSION"
+        fi
+        node -p '"Sürüm: "+require("./app.json").expo.version'
+
+workflows:
+  umiko-ios:
+    name: Umiko iOS -> TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'umiko-v*'
+          include: true
+    integrations:
+      app_store_connect: MUSYA_ASC
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.booem3d.umiko
+      vars:
+        # App Store Connect → Umiko → Uygulama Bilgileri → Apple Kimliği (uygulama kaydı açılınca yazılır)
+        APP_STORE_APPLE_ID: ""
+      node: 24.13.0
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - *bagimlilik
+      - *kontrol
+      - *surum
+      - name: Derleme numarası
+        script: |
+          set -e
+          if [ -n "$APP_STORE_APPLE_ID" ]; then
+            LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+            NEXT=$((LATEST + 1))
+          else
+            NEXT=$BUILD_NUMBER
+          fi
+          node -e 'const f="app.json",j=require("./"+f);j.expo.ios.buildNumber=process.argv[1];require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$NEXT"
+          echo "Derleme numarası: $NEXT"
+      - name: Xcode projesini üret (expo prebuild)
+        script: npx expo prebuild --platform ios --clean
+      - name: Profili Xcode projesine bağla
+        script: xcode-project use-profiles
+      - name: .ipa üret
+        script: |
+          set -e
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "Çalışma alanı: $WS, şema: $SCHEME"
+          xcode-project build-ipa --workspace "$WS" --scheme "$SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # false: dahili test grubuna kendiliğinden düşer (harici test bilgisi istemez)
+        submit_to_testflight: false
+
+  umiko-android:
+    name: Umiko Android -> AAB
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'umiko-v*'
+          include: true
+    environment:
+      android_signing:
+        - umiko_upload
+      node: 24.13.0
+      java: 17
+    scripts:
+      - *bagimlilik
+      - *kontrol
+      - *surum
+      - name: Sürüm kodu (Play aynı kodu reddeder)
+        script: |
+          node -e 'const f="app.json",j=require("./"+f);j.expo.android.versionCode=Number(process.argv[1]);require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$BUILD_NUMBER"
+          echo "versionCode: $BUILD_NUMBER"
+      - name: Android projesini üret (expo prebuild)
+        script: npx expo prebuild --platform android --clean
+      - name: Yükleme anahtarıyla imzala
+        script: |
+          set -e
+          cat >> android/app/build.gradle <<'EOF'
+
+          // Codemagic: umiko_upload anahtarıyla imzala
+          android {
+              signingConfigs {
+                  upload {
+                      storeFile file(System.getenv("CM_KEYSTORE_PATH"))
+                      storePassword System.getenv("CM_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("CM_KEY_ALIAS")
+                      keyPassword System.getenv("CM_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.upload
+                  }
+              }
+          }
+          EOF
+      - name: .aab üret
+        script: |
+          set -e
+          cd android
+          ./gradlew bundleRelease
+    artifacts:
+      - android/app/build/outputs/bundle/release/app-release.aab
