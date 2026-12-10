@@ -1,93 +1,84 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { sb, trErr } from '../supabase';
+import { api, errText, Session } from '../api';
 import { Btn, Card, Field, P, Row, useT } from '../ui';
 
-type Mode = 'giris' | 'kayit' | 'unuttum' | 'kod' | 'yenisifre';
+type Mode = 'giris' | 'kayit' | 'unuttum' | 'anahtar';
 
-const okMail = (m: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.trim());
+const okMail = (m: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m);
 
-export default function Login() {
+/** Kurtarma anahtarını gösterir; kullanıcı kaydettiğini onaylayınca devam edilir */
+export function RecoveryKeyCard({ rk, onDone, doneTitle }: { rk: string; onDone: () => void; doneTitle: string }) {
+  const t = useT();
+  const [shared, setShared] = useState(false);
+  return (
+    <Card style={{ marginTop: 12, borderColor: t.rose2 }}>
+      <P bold>Kurtarma anahtarınız</P>
+      <Text selectable style={{ fontSize: 22, fontWeight: '800', letterSpacing: 2, color: t.ink, marginVertical: 10 }}>{rk}</Text>
+      <P mute style={{ fontSize: 14 }}>Şifrenizi unutursanız hesabınıza yalnızca bu anahtarla girebilirsiniz. Bir daha gösterilmez. Not defterinize yazın, ekran görüntüsü alın ya da kendinize gönderin.</P>
+      <Row style={{ marginTop: 10 }}>
+        <Btn title="Kaydet / paylaş" onPress={() => Share.share({ message: `Umiko kurtarma anahtarım: ${rk}` }).then(() => setShared(true)).catch(() => {})} />
+        <Btn kind="pri" title={doneTitle} onPress={onDone} />
+      </Row>
+      {!shared ? <P mute style={{ fontSize: 13, marginTop: 8 }}>Devam etmeden önce anahtarı bir yere kaydettiğinizden emin olun.</P> : null}
+    </Card>
+  );
+}
+
+export default function Login({ onSignedIn }: { onSignedIn: (s: Session) => void }) {
   const t = useT();
   const ins = useSafeAreaInsets();
   const [mode, setMode] = useState<Mode>('giris');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
-  const [code, setCode] = useState('');
+  const [rk, setRk] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [info, setInfo] = useState('');
+  const [pending, setPending] = useState<{ session: Session; rk: string } | null>(null);
 
-  const go = (m: Mode) => { setMode(m); setErr(''); setInfo(''); setCode(''); };
+  const go = (m: Mode) => { setMode(m); setErr(''); setPw(''); setPw2(''); };
+  const mail = email.trim().toLowerCase();
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setErr('');
-    try { await fn(); } catch (e) { setErr(trErr(e)); } finally { setBusy(false); }
+    try { await fn(); } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   };
-  const mail = email.trim().toLowerCase();
-
-  const login = () => run(async () => {
-    if (!okMail(mail) || !pw) throw new Error('E-posta ve şifrenizi girin.');
-    const { error } = await sb.auth.signInWithPassword({ email: mail, password: pw });
-    if (error?.code === 'email_not_confirmed' || /not confirmed/i.test(error?.message || '')) {
-      await sb.auth.resend({ type: 'signup', email: mail });
-      go('kod');
-      setInfo('E-posta adresiniz henüz doğrulanmamış. Yeni bir kod gönderdik.');
-      return;
-    }
-    if (error) throw error;
-  });
-
-  const signup = () => run(async () => {
+  const checkNew = () => {
     if (!okMail(mail)) throw new Error('Geçerli bir e-posta adresi girin.');
     if (pw.length < 8) throw new Error('Şifre en az 8 karakter olmalı.');
     if (pw !== pw2) throw new Error('Şifreler aynı değil.');
-    const { data, error } = await sb.auth.signUp({ email: mail, password: pw });
-    if (error) throw error;
-    if (!data.session) { go('kod'); setInfo(`${mail} adresine 6 haneli bir kod gönderdik.`); }
+  };
+
+  const login = () => run(async () => {
+    if (!okMail(mail) || !pw) throw new Error('E-posta ve şifrenizi girin.');
+    const r = await api<{ token: string; email: string }>('/api/login', { email: mail, password: pw });
+    onSignedIn({ token: r.token, email: r.email });
   });
 
-  const verify = () => run(async () => {
-    const { error } = await sb.auth.verifyOtp({ email: mail, token: code.trim(), type: 'email' });
-    if (error) throw error;
+  const signup = () => run(async () => {
+    checkNew();
+    const r = await api<{ token: string; email: string; recoveryKey: string }>('/api/signup', { email: mail, password: pw });
+    setPending({ session: { token: r.token, email: r.email }, rk: r.recoveryKey });
+    setMode('anahtar');
   });
 
-  const forgot = () => run(async () => {
-    if (!okMail(mail)) throw new Error('Hesabınızın e-posta adresini girin.');
-    const { error } = await sb.auth.resetPasswordForEmail(mail);
-    if (error) throw error;
-    go('yenisifre');
-    setInfo(`Hesap varsa ${mail} adresine 6 haneli bir kod gönderdik.`);
-  });
-
-  const reset = () => run(async () => {
-    if (pw.length < 8) throw new Error('Yeni şifre en az 8 karakter olmalı.');
-    if (pw !== pw2) throw new Error('Şifreler aynı değil.');
-    const { error } = await sb.auth.verifyOtp({ email: mail, token: code.trim(), type: 'recovery' });
-    if (error) throw error;
-    const { error: e2 } = await sb.auth.updateUser({ password: pw });
-    if (e2) throw e2;
-  });
-
-  const resend = () => run(async () => {
-    const { error } = mode === 'kod'
-      ? await sb.auth.resend({ type: 'signup', email: mail })
-      : await sb.auth.resetPasswordForEmail(mail);
-    if (error) throw error;
-    setInfo('Yeni kod gönderildi. Gereksiz (spam) klasörüne de bakın.');
+  const recover = () => run(async () => {
+    if (!rk.trim()) throw new Error('Kurtarma anahtarını girin.');
+    checkNew();
+    const r = await api<{ token: string; email: string; recoveryKey: string }>('/api/recover', { email: mail, recoveryKey: rk, password: pw });
+    setPending({ session: { token: r.token, email: r.email }, rk: r.recoveryKey });
+    setMode('anahtar');
   });
 
   const emailField = <Field label="E-posta" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" textContentType="emailAddress" />;
-  const codeField = <Field label="E-postadaki 6 haneli kod" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={8} />;
   const newPw = (
     <>
-      <Field label={mode === 'yenisifre' ? 'Yeni şifre (en az 8 karakter)' : 'Şifre (en az 8 karakter)'} value={pw} onChangeText={setPw} secureTextEntry autoComplete="new-password" textContentType="newPassword" />
+      <Field label={mode === 'unuttum' ? 'Yeni şifre (en az 8 karakter)' : 'Şifre (en az 8 karakter)'} value={pw} onChangeText={setPw} secureTextEntry autoComplete="new-password" textContentType="newPassword" />
       <Field label="Şifre tekrar" value={pw2} onChangeText={setPw2} secureTextEntry autoComplete="new-password" textContentType="newPassword" />
     </>
   );
-
-  const titles: Record<Mode, string> = { giris: 'Giriş yap', kayit: 'Hesap oluştur', unuttum: 'Şifremi unuttum', kod: 'E-postanızı doğrulayın', yenisifre: 'Yeni şifre' };
+  const titles: Record<Mode, string> = { giris: 'Giriş yap', kayit: 'Hesap oluştur', unuttum: 'Şifremi unuttum', anahtar: 'Hesabınız hazır' };
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: t.bg }}>
@@ -98,7 +89,6 @@ export default function Login() {
         </View>
         <View style={{ padding: 20 }}>
           <Text style={{ fontSize: 22, fontWeight: '800', color: t.ink, marginBottom: 4 }}>{titles[mode]}</Text>
-          {info ? <P style={{ color: t.sage, marginTop: 6 }}>{info}</P> : null}
 
           {mode === 'giris' ? (
             <>
@@ -118,47 +108,32 @@ export default function Login() {
               {newPw}
               <Btn style={{ marginTop: 14 }} kind="pri" title={busy ? 'Oluşturuluyor…' : 'Hesap oluştur'} onPress={signup} disabled={busy} />
               <P mute style={{ fontSize: 14, marginTop: 10 }}>Eşiniz de kendi hesabını açar; sonra Ayarlar’daki aile davet koduyla aynı kayıtları paylaşırsınız.</P>
-              <Btn small style={{ marginTop: 12 }} title="Zaten hesabım var" onPress={() => go('giris')} />
+              <Btn small style={{ marginTop: 12, alignSelf: 'flex-start' }} title="Zaten hesabım var" onPress={() => go('giris')} />
             </>
           ) : null}
 
           {mode === 'unuttum' ? (
             <>
+              <P mute style={{ fontSize: 14 }}>Hesap açarken verilen kurtarma anahtarıyla yeni şifre belirleyin. Anahtar yoksa ve eşiniz aynı ailedeyse, yeni bir hesap açıp onun aile koduyla katılarak kayıtlara yeniden ulaşabilirsiniz.</P>
               {emailField}
-              <Btn style={{ marginTop: 14 }} kind="pri" title={busy ? 'Gönderiliyor…' : 'Kod gönder'} onPress={forgot} disabled={busy} />
-              <Btn small style={{ marginTop: 12 }} title="Girişe dön" onPress={() => go('giris')} />
-            </>
-          ) : null}
-
-          {mode === 'kod' ? (
-            <>
-              {codeField}
-              <Btn style={{ marginTop: 14 }} kind="pri" title={busy ? 'Doğrulanıyor…' : 'Doğrula'} onPress={verify} disabled={busy || code.trim().length < 6} />
-              <Row style={{ marginTop: 12, justifyContent: 'space-between' }}>
-                <Btn small title="Kodu tekrar gönder" onPress={resend} disabled={busy} />
-                <Btn small title="Girişe dön" onPress={() => go('giris')} />
-              </Row>
-              <P mute style={{ fontSize: 14, marginTop: 10 }}>Kod gelmediyse gereksiz (spam) klasörüne bakın. Bu e-postayla daha önce hesap açtıysanız giriş yapın ya da “Şifremi unuttum”u kullanın.</P>
-            </>
-          ) : null}
-
-          {mode === 'yenisifre' ? (
-            <>
-              {codeField}
+              <Field label="Kurtarma anahtarı" value={rk} onChangeText={setRk} autoCapitalize="characters" autoCorrect={false} placeholder="XXXX-XXXX-XXXX-XXXX" />
               {newPw}
-              <Btn style={{ marginTop: 14 }} kind="pri" title={busy ? 'Kaydediliyor…' : 'Şifreyi değiştir'} onPress={reset} disabled={busy || code.trim().length < 6} />
-              <Row style={{ marginTop: 12, justifyContent: 'space-between' }}>
-                <Btn small title="Kodu tekrar gönder" onPress={resend} disabled={busy} />
-                <Btn small title="Girişe dön" onPress={() => go('giris')} />
-              </Row>
+              <Btn style={{ marginTop: 14 }} kind="pri" title={busy ? 'Kaydediliyor…' : 'Yeni şifreyi kaydet'} onPress={recover} disabled={busy} />
+              <Btn small style={{ marginTop: 12, alignSelf: 'flex-start' }} title="Girişe dön" onPress={() => go('giris')} />
             </>
+          ) : null}
+
+          {mode === 'anahtar' && pending ? (
+            <RecoveryKeyCard rk={pending.rk} doneTitle="Kaydettim, devam" onDone={() => onSignedIn(pending.session)} />
           ) : null}
 
           {err ? <P style={{ color: t.red, marginTop: 12 }}>{err}</P> : null}
 
-          <Card style={{ marginTop: 28 }}>
-            <P mute style={{ fontSize: 14 }}>Kayıtlarınızı yalnızca siz ve davet ettiğiniz aile üyeleri görebilir. Bağlantı şifrelidir; veriler reklam veya başka bir amaçla kullanılmaz. Hesabınızı istediğiniz an Ayarlar’dan silebilirsiniz.</P>
-          </Card>
+          {mode !== 'anahtar' ? (
+            <Card style={{ marginTop: 28 }}>
+              <P mute style={{ fontSize: 14 }}>Kayıtlarınızı yalnızca siz ve davet ettiğiniz aile üyeleri görebilir. Bağlantı şifrelidir, şifreniz geri çözülemeyecek biçimde saklanır; veriler reklam veya başka bir amaçla kullanılmaz. Hesabınızı istediğiniz an Ayarlar’dan silebilirsiniz.</P>
+            </Card>
+          ) : null}
           <P mute style={{ fontSize: 13, marginTop: 14 }}>Bu uygulama tıbbi tanı koymaz. Acil durumda 112’yi arayın.</P>
         </View>
       </ScrollView>

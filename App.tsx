@@ -1,14 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Session } from '@supabase/supabase-js';
+import { loadSession, saveSession, Session, setUnauthorizedHandler } from './src/api';
 import { StoreProvider, useStore } from './src/store';
-import { configured, sb } from './src/supabase';
 import Login from './src/screens/Login';
 import { alerts, babyDays } from './src/logic';
 import { setupNotifications } from './src/notify';
-import { P, useT } from './src/ui';
+import { useT } from './src/ui';
 import Today from './src/screens/Today';
 import Meds from './src/screens/Meds';
 import Health from './src/screens/Health';
@@ -62,26 +61,19 @@ function Shell() {
 
 function Gate() {
   const t = useT();
-  const [session, setSession] = useState<Session | null | undefined>(configured ? undefined : null);
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const signIn = useCallback((s: Session | null) => { saveSession(s).catch(() => {}); setSession(s); }, []);
+  const signedOut = useCallback(() => signIn(null), [signIn]);
   useEffect(() => {
-    if (!configured) return;
-    sb.auth.getSession().then(({ data }) => setSession(data.session)).catch(() => setSession(null));
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
-  }, []);
+    loadSession().then(setSession).catch(() => setSession(null));
+    setUnauthorizedHandler(signedOut); // oturum sunucuda kapandıysa girişe dön
+    return () => setUnauthorizedHandler(null);
+  }, [signedOut]);
 
-  if (!configured) {
-    return (
-      <View style={{ flex: 1, backgroundColor: t.bg, justifyContent: 'center', padding: 24 }}>
-        <P bold>Sunucu ayarlanmadı</P>
-        <P mute>.env dosyasına EXPO_PUBLIC_SUPABASE_URL ve EXPO_PUBLIC_SUPABASE_KEY girilmeli (KURULUM.md).</P>
-      </View>
-    );
-  }
   if (session === undefined) return <View style={{ flex: 1, backgroundColor: t.bg, justifyContent: 'center' }}><ActivityIndicator color={t.rose2} /></View>;
-  if (!session) return <><StatusBar style="auto" /><Login /></>;
+  if (!session) return <><StatusBar style="auto" /><Login onSignedIn={signIn} /></>;
   return (
-    <StoreProvider key={session.user.id} user={session.user}>
+    <StoreProvider key={session.email} session={session} onSignedOut={signedOut}>
       <Shell />
     </StoreProvider>
   );

@@ -23,11 +23,20 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
-      ["expo-notifications", { "color": "#E98B7C", "enableRemoteNotifications": false }]
+      [
+        "expo-notifications",
+        {
+          "color": "#E98B7C",
+          "enableRemoteNotifications": false
+        }
+      ],
+      "expo-secure-store"
     ],
     "web": {
       "favicon": "./assets/favicon.png"

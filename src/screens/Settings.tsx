@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { fromTr, hm, trDate, ymd } from '../logic';
 import { exactAlarm, pendingCount, setupNotifications, testNotification } from '../notify';
 import { Btn, Card, Field, H2, P, Row, useT } from '../ui';
+import { RecoveryKeyCard } from './Login';
 
 // Ortak ayarlar başka telefondan değişince form yeniden kurulur
 export default function Settings() {
@@ -88,12 +89,18 @@ function SettingsForm() {
   );
 }
 
+type Act = null | 'sifre' | 'anahtar' | 'sil';
+
 function Account() {
   const t = useT();
-  const { user, family, sync, syncNow, joinFamily, leaveFamily, newInviteCode, signOut, deleteAccount } = useStore();
+  const { email, family, sync, syncNow, joinFamily, leaveFamily, newInviteCode, changePassword, newRecoveryKey, signOut, deleteAccount } = useStore();
   const [join, setJoin] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [act, setAct] = useState<Act>(null);
+  const [pw, setPw] = useState('');
+  const [pwNew, setPwNew] = useState('');
+  const [rk, setRk] = useState('');
 
   const run = async (fn: () => Promise<void>, ok?: string) => {
     setBusy(true); setMsg('');
@@ -101,6 +108,7 @@ function Account() {
   };
   const ask = (title: string, body: string, yes: string, fn: () => void) =>
     Alert.alert(title, body, [{ text: 'Vazgeç', style: 'cancel' }, { text: yes, style: 'destructive', onPress: fn }]);
+  const open = (a: Act) => { setAct(a); setPw(''); setPwNew(''); setMsg(''); setRk(''); };
 
   const status = sync.error
     ? `Eşitlenemedi: ${sync.error}`
@@ -108,11 +116,13 @@ function Account() {
       ? `${sync.pending} kayıt gönderilmeyi bekliyor`
       : sync.last ? `Eşitlendi · ${hm(sync.last)}` : 'Bağlanıyor…';
 
+  const shared = family && family.members > 1;
+
   return (
     <View>
       <H2>Hesap ve aile</H2>
       <Card>
-        <P>{user.email}</P>
+        <P>{email}</P>
         <P mute style={{ fontSize: 14 }}>{status}</P>
         <Btn small style={{ marginTop: 8, alignSelf: 'flex-start' }} title="Şimdi eşitle" disabled={busy} onPress={() => run(syncNow)} />
       </Card>
@@ -131,22 +141,54 @@ function Account() {
         ) : <P mute>İnternete bağlanınca görünür.</P>}
         <Field label="Başka bir ailenin koduyla katıl" value={join} onChangeText={x => setJoin(x.toUpperCase())} autoCapitalize="characters" autoCorrect={false} maxLength={8} placeholder="8 haneli kod" />
         <Btn small style={{ marginTop: 8, alignSelf: 'flex-start' }} title="Aileye katıl" disabled={busy || join.trim().length < 8}
-          onPress={() => ask('Aileye katıl', family && family.members > 1
+          onPress={() => ask('Aileye katıl', shared
             ? 'Şu anki ailenizden ayrılacaksınız; o ailenin kayıtları onlarda kalır.'
             : 'Bu hesaptaki kayıtlarınız katıldığınız aileye taşınır.', 'Katıl', () => run(async () => { await joinFamily(join); setJoin(''); }, 'Aileye katıldınız'))} />
-        {family && family.members > 1 ? (
+        {shared ? (
           <Btn small kind="danger" style={{ marginTop: 8, alignSelf: 'flex-start' }} title="Aileden ayrıl" disabled={busy}
             onPress={() => ask('Aileden ayrıl', 'Bu ailenin kayıtlarını artık göremezsiniz; boş yeni bir aile açılır.', 'Ayrıl', () => run(leaveFamily, 'Aileden ayrıldınız'))} />
         ) : null}
       </Card>
 
       <Row style={{ marginTop: 12 }}>
-        <Btn title="Çıkış yap" disabled={busy} onPress={() => ask('Çıkış yap', 'Kayıtlarınız hesabınızda kalır; tekrar giriş yapınca geri gelir.', 'Çıkış yap', () => run(signOut))} />
-        <Btn kind="danger" title="Hesabı sil" disabled={busy} onPress={() => ask('Hesabı sil',
-          family && family.members > 1
-            ? 'Hesabınız kalıcı olarak silinir. Ailenin kayıtları diğer üyelerde kalır. Geri alınamaz.'
-            : 'Hesabınız ve tüm kayıtlarınız kalıcı olarak silinir. Geri alınamaz.', 'Kalıcı olarak sil', () => run(deleteAccount))} />
+        <Btn small title="Şifreyi değiştir" disabled={busy} onPress={() => open(act === 'sifre' ? null : 'sifre')} />
+        <Btn small title="Yeni kurtarma anahtarı" disabled={busy} onPress={() => open(act === 'anahtar' ? null : 'anahtar')} />
       </Row>
+      <Row style={{ marginTop: 8 }}>
+        <Btn small title="Çıkış yap" disabled={busy} onPress={() => ask('Çıkış yap', 'Kayıtlarınız hesabınızda kalır; tekrar giriş yapınca geri gelir.', 'Çıkış yap', () => run(signOut))} />
+        <Btn small kind="danger" title="Hesabı sil" disabled={busy} onPress={() => open(act === 'sil' ? null : 'sil')} />
+      </Row>
+
+      {act === 'sifre' ? (
+        <Card style={{ marginTop: 12 }}>
+          <Field label="Şu anki şifre" value={pw} onChangeText={setPw} secureTextEntry autoComplete="current-password" />
+          <Field label="Yeni şifre (en az 8 karakter)" value={pwNew} onChangeText={setPwNew} secureTextEntry autoComplete="new-password" />
+          <Btn style={{ marginTop: 10 }} kind="pri" title="Şifreyi değiştir" disabled={busy || !pw || pwNew.length < 8}
+            onPress={() => run(async () => { await changePassword(pw, pwNew); setAct(null); }, 'Şifre değişti. Diğer telefonlardaki oturumlar kapatıldı.')} />
+        </Card>
+      ) : null}
+
+      {act === 'anahtar' ? (
+        rk ? <RecoveryKeyCard rk={rk} doneTitle="Kaydettim" onDone={() => { setAct(null); setRk(''); setMsg('Yeni kurtarma anahtarı kaydedildi. Eskisi artık çalışmaz.'); }} /> : (
+          <Card style={{ marginTop: 12 }}>
+            <P mute style={{ fontSize: 14 }}>Yeni anahtar oluşturulunca eskisi çalışmaz.</P>
+            <Field label="Şifreniz" value={pw} onChangeText={setPw} secureTextEntry autoComplete="current-password" />
+            <Btn style={{ marginTop: 10 }} kind="pri" title="Oluştur" disabled={busy || !pw} onPress={() => run(async () => setRk(await newRecoveryKey(pw)))} />
+          </Card>
+        )
+      ) : null}
+
+      {act === 'sil' ? (
+        <Card style={{ marginTop: 12, borderColor: t.red }}>
+          <P bold style={{ color: t.red }}>Hesabı kalıcı olarak sil</P>
+          <P mute style={{ fontSize: 14 }}>{shared
+            ? 'Hesabınız silinir; ailenin ortak kayıtları diğer üyelerde kalır. Geri alınamaz.'
+            : 'Hesabınız ve tüm kayıtlarınız sunucudan kalıcı olarak silinir. Geri alınamaz. İsterseniz önce aşağıdan yedeği paylaşın.'}</P>
+          <Field label="Onay için şifreniz" value={pw} onChangeText={setPw} secureTextEntry autoComplete="current-password" />
+          <Btn style={{ marginTop: 10 }} kind="danger" title="Kalıcı olarak sil" disabled={busy || !pw} onPress={() => run(() => deleteAccount(pw))} />
+        </Card>
+      ) : null}
+
       {msg ? <P mute style={{ marginTop: 8 }}>{msg}</P> : null}
     </View>
   );

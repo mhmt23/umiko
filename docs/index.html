@@ -26,7 +26,7 @@ a{color:inherit}
 
 <h2>Hangi bilgiler saklanır?</h2>
 <ul>
-<li><b>Hesap bilgisi:</b> e-posta adresiniz ve şifreniz (şifre geri çözülemeyecek biçimde, özetlenmiş olarak saklanır).</li>
+<li><b>Hesap bilgisi:</b> e-posta adresiniz, şifreniz ve kurtarma anahtarınız (şifre ve anahtar geri çözülemeyecek biçimde, özetlenmiş olarak saklanır). E-posta adresi yalnızca giriş için kullanılır; size e-posta gönderilmez.</li>
 <li><b>Kendi girdiğiniz kayıtlar:</b> beslenme, bez, uyku, ateş, belirti, ilaç, tahlil, evrak ve randevu kayıtları, notlar, bebeğin adı, doğum tarihi ve kilosu.</li>
 <li><b>Aile üyeliği:</b> hangi hesapların aynı aileye ait olduğu.</li>
 </ul>
@@ -36,7 +36,7 @@ a{color:inherit}
 <p>Yalnızca uygulamanın çalışması için: giriş yapabilmeniz, telefon değiştirdiğinizde kayıtlarınızın kaybolmaması ve aile üyelerinin aynı kayıtları görebilmesi.</p>
 
 <h2>Nerede ve nasıl saklanır?</h2>
-<p>Veriler, altyapı hizmeti olarak kullanılan Supabase’in Avrupa Birliği’ndeki (Frankfurt) sunucularında saklanır. Telefon ile sunucu arasındaki bağlantı şifrelidir (HTTPS/TLS); sunucudaki veriler de şifreli disklerde durur. Veritabanı kuralları gereği her hesap yalnızca kendi ailesinin kayıtlarına erişebilir. Uygulama internet yokken de çalışabilsin diye kayıtların bir kopyası telefonunuzda tutulur.</p>
+<p>Veriler, Umiko’nun kendi sunucusunda, barındırma hizmeti olarak kullanılan Railway’in Avrupa Birliği’ndeki (Hollanda) veri merkezinde saklanır. Telefon ile sunucu arasındaki bağlantı şifrelidir (HTTPS/TLS). Sunucu, her hesabın yalnızca kendi ailesinin kayıtlarına erişmesine izin verir. Oturum anahtarınız telefonun şifreli anahtar deposunda (iOS Keychain / Android Keystore) tutulur. Uygulama internet yokken de çalışabilsin diye kayıtların bir kopyası telefonunuzda durur. Arızalara karşı sunucuda günlük yedek alınır ve 14 gün saklanır.</p>
 
 <h2>Kimler görebilir?</h2>
 <p>Yalnızca siz ve aile davet kodunuzu girerek ailenize katılan hesaplar. Kodu aileniz dışında kimseyle paylaşmayın; gerekirse Ayarlar’dan yeni kod oluşturabilirsiniz (eski kod geçersiz olur).</p>
@@ -45,7 +45,7 @@ a{color:inherit}
 <p>İlaç, beslenme ve randevu hatırlatmaları telefonunuzun içinde planlanır; bildirim içerikleri bir sunucudan gönderilmez.</p>
 
 <h2 id="hesap-silme">Hesabınızı ve verilerinizi silme</h2>
-<p>Uygulamada <b>Ayarlar → Hesap ve aile → Hesabı sil</b> ile hesabınızı istediğiniz an kalıcı olarak silebilirsiniz. Ailede başka üye yoksa ailenin tüm kayıtları da hemen silinir; başka üyeler varsa ortak kayıtlar onlarda kalır. Kayıtları tek tek de silebilirsiniz. Uygulamaya erişemiyorsanız, hesabınızın e-posta adresinden aşağıdaki adrese yazarak silme isteyebilirsiniz; istek en geç 30 gün içinde yerine getirilir.</p>
+<p>Uygulamada <b>Ayarlar → Hesap ve aile → Hesabı sil</b> ile hesabınızı istediğiniz an kalıcı olarak silebilirsiniz. Ailede başka üye yoksa ailenin tüm kayıtları da hemen silinir; başka üyeler varsa ortak kayıtlar onlarda kalır. Silinen veriler günlük yedeklerden de en geç 14 gün içinde kalkar. Kayıtları tek tek de silebilirsiniz. Uygulamaya erişemiyorsanız, hesabınızın e-posta adresinden aşağıdaki adrese yazarak silme isteyebilirsiniz; istek en geç 30 gün içinde yerine getirilir.</p>
 
 <h2>Haklarınız (KVKK / GDPR)</h2>
 <p>Verilerinize erişme, düzeltme, silme ve taşıma (Ayarlar → Yedeği paylaş) hakkınız vardır. Talepleriniz için aşağıdaki adrese yazabilirsiniz.</p>
@@ -60,8 +60,8 @@ a{color:inherit}
 <p>E-posta: <a href="mailto:ILETISIM_EPOSTASI">ILETISIM_EPOSTASI</a></p>
 
 <h2 lang="en">Privacy Policy (English)</h2>
-<p lang="en">Umiko stores the entries you make (feeding, diapers, sleep, temperature, symptoms, medicines, lab results, paperwork and appointment tasks, notes, and the baby’s name, birth date and weight) together with your email address in your account, so you can sign in on another phone and share the log with family members who join with your invite code. Passwords are stored hashed. Data is hosted by Supabase in the EU (Frankfurt), encrypted in transit (TLS) and at rest, and database rules restrict each account to its own family’s records. We do not sell or share your data, and the app contains no ads or analytics. Reminders are scheduled locally on the device.</p>
-<p lang="en"><b>Deleting your account:</b> in the app, go to Settings → Hesap ve aile → Hesabı sil. If you are the last family member, all records are deleted immediately. You can also request deletion by emailing the address above from your account email; requests are handled within 30 days. The app is for parents (18+) and does not provide medical diagnoses.</p>
+<p lang="en">Umiko stores the entries you make (feeding, diapers, sleep, temperature, symptoms, medicines, lab results, paperwork and appointment tasks, notes, and the baby’s name, birth date and weight) together with your email address (used only for sign-in; we do not send email) in your account, so you can sign in on another phone and share the log with family members who join with your invite code. Passwords and recovery keys are stored hashed. Data is stored on Umiko’s own server hosted by Railway in the EU (Netherlands), encrypted in transit (TLS); the server only lets each account access its own family’s records. The session token is kept in the phone’s secure keystore. Daily backups are kept for 14 days. We do not sell or share your data, and the app contains no ads or analytics. Reminders are scheduled locally on the device.</p>
+<p lang="en"><b>Deleting your account:</b> in the app, go to Settings → Hesap ve aile → Hesabı sil. If you are the last family member, all records are deleted immediately and disappear from backups within 14 days. You can also request deletion by emailing the address above from your account email; requests are handled within 30 days. The app is for parents (18+) and does not provide medical diagnoses.</p>
 </main>
 </body>
 </html>

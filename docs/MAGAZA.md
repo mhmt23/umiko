@@ -41,7 +41,7 @@ Hesap silme sayfası (Play istiyor): `https://mhmt23.github.io/umiko/#hesap-silm
 - Identifiers → **User ID**
 
 ## Play Console “Data safety” (Veri güvenliği)
-- Kullanıcı verisi topluyor veya paylaşıyor mu? **Evet, topluyor.** Paylaşım: **Hayır** (Supabase hizmet sağlayıcıdır, “paylaşım” sayılmaz).
+- Kullanıcı verisi topluyor veya paylaşıyor mu? **Evet, topluyor.** Paylaşım: **Hayır** (sunucu Umiko’nun kendisidir; Railway yalnızca barındırma sağlar, “paylaşım” sayılmaz).
 - Aktarım sırasında şifreli mi? **Evet**
 - Kullanıcı veri silme isteyebilir mi? **Evet** (uygulama içinden ve e-postayla)
 - Toplanan veriler (hepsi: zorunlu, amaç **Uygulama işlevselliği** ve **Hesap yönetimi**):
@@ -59,13 +59,13 @@ Hesap silme sayfası (Play istiyor): `https://mhmt23.github.io/umiko/#hesap-silm
 - **Kesin alarm izni (SCHEDULE_EXACT_ALARM):** gerekçe: “İlaç dozu hatırlatmaları kullanıcının belirlediği tam saatte gösterilir.”
 
 ## Demo hesap (Apple ve Google incelemesi için zorunlu)
-Uygulama giriş istediği için inceleme ekibine çalışan bir hesap verilmeli:
-1. Uygulamada `demo` amaçlı bir e-postayla hesap açın (ör. ayrı bir Gmail).
-2. Ayarlar’dan örnek bebek adı/doğum tarihi girin, birkaç örnek kayıt ekleyin (gerçek bilgi değil).
-3. E-posta ve şifreyi App Store Connect → *App Review Information → Sign-in required* ve Play Console → *Uygulama erişimi* bölümüne yazın.
+Uygulama giriş istediği için inceleme ekibine çalışan bir hesap verilmeli. Örnek kayıtlarla dolu demo hesap
+hazır; e-posta ve şifresi **`DEMO_HESAP.local.txt`** dosyasında (bu dosya GitHub’a gönderilmez).
+Bu bilgileri App Store Connect → *App Review Information → Sign-in required* ve
+Play Console → *Uygulama erişimi* bölümüne yazın.
 
 ## App Review notu (Apple)
-Umiko is a baby and postpartum log for parents. Users sign in with email and password; records are stored in the user's account (Supabase, EU) so that two parents can share the same log by entering a family invite code (Settings → Hesap ve aile). A demo account is provided above. Account deletion is available in the app under Settings → Hesap ve aile → Hesabı sil and removes the account and, if the user is the last family member, all records. Health content is general guidance with clear "not a diagnosis, call 112 in an emergency" notices; the app does not provide diagnoses or medication dosing. Reminders use local notifications only. No ads, no tracking, no analytics.
+Umiko is a baby and postpartum log for parents. Users sign in with email and password; records are stored in the user's account on our server (hosted in the EU) so that two parents can share the same log by entering a family invite code (Settings → Hesap ve aile). A demo account is provided above. Account deletion is available in the app under Settings → Hesap ve aile → Hesabı sil and removes the account and, if the user is the last family member, all records. Health content is general guidance with clear "not a diagnosis, call 112 in an emergency" notices; the app does not provide diagnoses or medication dosing. Reminders use local notifications only. No ads, no tracking, no analytics.
 
 ## Ekran görüntüleri
 - iPhone 6.9" (1320×2868) en az 3 adet
